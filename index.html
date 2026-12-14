@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>自分の たいこの リズムを つくって みよう</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: 児童にも読みやすい丸ゴシック系フォント -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* リズムカードの立体感とホバー・選択アニメーション */
+    .rhythm-card {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .rhythm-card:active {
+      transform: scale(0.96);
+    }
+    .rhythm-card.selected {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.28), 0 8px 16px -4px rgba(0, 0, 0, 0.12);
+      transform: translateY(-3px);
+      background-color: #f0f9ff;
+    }
+
+    /* 再生中の小節・音符ハイライト */
+    .slot-playing {
+      border-color: #f59e0b !important;
+      background-color: #fffbeb !important;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.32) !important;
+    }
+    .note-active {
+      color: #dc2626 !important;
+      transform: scale(1.18);
+      text-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+    }
+    .note-rest-active {
+      color: #0284c7 !important;
+      transform: scale(1.12);
+    }
+
+    /* ドロップ先ハイライト */
+    .drop-hover {
+      background-color: #e0f2fe !important;
+      border-color: #0284c7 !important;
+      border-style: solid !important;
+    }
+
+    /* 和太鼓アイコンのバウンス */
+    @keyframes taiko-hit {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.16) rotate(-3deg); }
+      60% { transform: scale(0.95) rotate(2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .taiko-anim {
+      animation: taiko-hit 0.22s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col justify-between">
+
+  <!-- メインコンテナ（デジタル教科書風キャンパス） -->
+  <div class="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex-1 flex flex-col gap-4 sm:gap-5">
+
+    <!-- ヘッダータイトル：教科書見出し再現 -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <span class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-sky-700 text-white font-extrabold text-lg sm:text-xl shadow-sm">
+          2
+        </span>
+        <h1 class="text-lg sm:text-2xl font-extrabold tracking-wide text-slate-800">
+          <ruby>自分<rt class="text-[10px] sm:text-xs font-bold text-slate-600">じぶん</rt></ruby>の たいこの リズムを つくって みよう。
+        </h1>
+      </div>
+
+      <!-- テンポ固定表示＆カウント設定ピル -->
+      <div class="flex flex-wrap items-center gap-3 bg-white px-3.5 py-1.5 rounded-full border border-slate-200 shadow-sm text-xs sm:text-sm">
+        <div class="flex items-center gap-1.5 font-bold text-slate-700">
+          <span>はやさ：</span>
+          <span class="font-extrabold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">♩＝100</span>
+        </div>
+
+        <div class="h-4 w-px bg-slate-300"></div>
+
+        <label class="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+          <input id="chk-countin" type="checkbox" checked class="w-4 h-4 accent-sky-600 rounded">
+          <span>まえの カウント（１・２）</span>
+        </label>
+      </div>
+    </header>
+
+    <!-- 上段：リズムカードパレット（9種類：上段5枚・下段4枚） -->
+    <section aria-label="リズムカード一覧" class="bg-[#f3f1ed] border border-stone-200/80 rounded-2xl p-3.5 sm:p-5 shadow-inner">
+      <div class="flex items-center justify-between mb-2.5 px-1">
+        <p class="text-xs sm:text-sm font-bold text-stone-600">
+          ① カードを タップすると たいこの おとが なるよ（ドラッグでも いれられるよ）
+        </p>
+      </div>
+
+      <!-- 9枚グリッド（PC/タブレットでは5列表示で上段5枚・下段4枚を再現） -->
+      <div id="card-palette" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3.5">
+        <!-- JSで9枚のカードを自動生成 -->
+      </div>
+    </section>
+
+    <!-- 中央ガイド：矢印と操作案内 -->
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 text-slate-700 py-0.5">
+      <div class="flex items-center gap-2.5">
+        <!-- 下向き矢印SVG -->
+        <svg class="w-6 h-6 sm:w-7 sm:h-7 text-stone-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21l-7-7h4.5V3h5v11H19l-7 7z"/>
+        </svg>
+        <span class="inline-block w-16 sm:w-20 h-7 sm:h-8 bg-white border-2 border-dashed border-stone-400 rounded-md shadow-inner"></span>
+        <span class="font-extrabold text-sm sm:text-base tracking-wide">下の わくに いどうしよう</span>
+      </div>
+      <span id="selection-hint" class="text-xs sm:text-sm font-bold text-sky-700 bg-sky-100 px-3 py-1 rounded-full hidden">
+        えらんだ カードを 下の わくに タップして いれよう！
+      </span>
+    </div>
+
+    <!-- 下段：四分の二拍子 × 4小節のワークスペース -->
+    <section aria-label="リズム作成エリア" class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm relative">
+      <!-- 上部ラベル：（はく）と 拍カウント表示 + 鉛筆アイコン -->
+      <div class="flex items-end justify-between mb-2 px-1">
+        <div class="flex items-center gap-3">
+          <span class="text-xs sm:text-sm font-extrabold text-slate-700">（はく）</span>
+          <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+            2/4びょうし × 4しょうせつ
+          </span>
+          <!-- 再生中の拍インジケーター -->
+          <div id="beat-indicator" class="hidden items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-700 bg-amber-100 px-3 py-0.5 rounded-full border border-amber-300">
+            <span id="beat-text">１ ・ ２</span>
+          </div>
+        </div>
+
+        <!-- 教科書風の緑のえんぴつSVG -->
+        <div class="flex items-center gap-2">
+          <div id="taiko-visual" class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+            <svg class="w-5 h-5 text-amber-700" viewBox="0 0 32 32" fill="none">
+              <ellipse cx="16" cy="16" rx="12" ry="10" fill="#d97706" stroke="#78350f" stroke-width="2"/>
+              <ellipse cx="16" cy="16" rx="9" ry="7" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+              <circle cx="10" cy="12" r="1.2" fill="#451a03"/>
+              <circle cx="22" cy="12" r="1.2" fill="#451a03"/>
+              <circle cx="10" cy="20" r="1.2" fill="#451a03"/>
+              <circle cx="22" cy="20" r="1.2" fill="#451a03"/>
+            </svg>
+            <span class="text-xs font-extrabold text-amber-900">わだいこ</span>
+          </div>
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 -mt-2 drop-shadow-sm" viewBox="0 0 36 36" fill="none">
+            <path d="M26.5 4.5L31.5 9.5L12 29L5 31L7 24L26.5 4.5Z" fill="#16a34a" stroke="#14532d" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M23 8L28 13" stroke="#bbf7d0" stroke-width="2"/>
+            <path d="M7 24L12 29L5 31L7 24Z" fill="#fde68a" stroke="#14532d" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M5 31L8.5 30L6 27.5L5 31Z" fill="#1e293b"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 水色フレーム（2小節ずつの2グループ ＝ 合計4小節） -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+        <!-- 1〜2小節目フレーム -->
+        <div class="bg-[#e3f4fc] border-2 border-[#7cc4e4] rounded-xl p-2.5 sm:p-3 grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div class="rhythm-slot-wrapper flex flex-col gap-1" data-slot="0"></div>
+          <div class="rhythm-slot-wrapper flex flex-col gap-1" data-slot="1"></div>
+        </div>
+
+        <!-- 3〜4小節目フレーム -->
+        <div class="bg-[#e3f4fc] border-2 border-[#7cc4e4] rounded-xl p-2.5 sm:p-3 grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div class="rhythm-slot-wrapper flex flex-col gap-1" data-slot="2"></div>
+          <div class="rhythm-slot-wrapper flex flex-col gap-1" data-slot="3"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 下部ツールバー：デジタル教科書風コントロールバー -->
+  <footer class="bg-white border-t border-slate-300 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] sticky bottom-0 z-20">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- 左：ほぞん・ひらく -->
+      <div class="flex items-center gap-2">
+        <button id="btn-save-open" type="button" class="flex items-center gap-1.5 bg-[#005bac] hover:bg-[#00488a] active:scale-95 text-white font-bold text-sm sm:text-base px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow transition">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>ほぞん</span>
+        </button>
+
+        <button id="btn-load-open" type="button" class="flex items-center gap-1.5 bg-[#005bac] hover:bg-[#00488a] active:scale-95 text-white font-bold text-sm sm:text-base px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow transition">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 15V3m0 0l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>ひらく</span>
+        </button>
+      </div>
+
+      <!-- 中央：ていし（■）・さいせい（▶）・くりかえし（↻） -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button id="btn-stop" type="button" aria-label="ていし" class="flex items-center justify-center w-12 sm:w-14 h-10 sm:h-11 bg-stone-400 hover:bg-stone-500 active:scale-95 text-white rounded-xl shadow transition">
+          <span class="w-4 h-4 bg-white rounded-xs block"></span>
+        </button>
+
+        <button id="btn-play" type="button" aria-label="さいせい" class="flex items-center justify-center gap-1.5 px-5 sm:px-7 h-10 sm:h-11 bg-[#005bac] hover:bg-[#00488a] active:scale-95 text-white font-extrabold text-sm sm:text-base rounded-xl shadow transition">
+          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <span>きく</span>
+        </button>
+
+        <button id="btn-loop" type="button" aria-label="くりかえし" title="くりかえし再生" class="flex items-center justify-center w-11 sm:w-12 h-10 sm:h-11 bg-stone-400 hover:bg-stone-500 active:scale-95 text-white rounded-xl shadow transition">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M4 12a8 8 0 0114.93-4M20 4v4h-4M20 12a8 8 0 01-14.93 4M4 20v-4h4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 右：リセット -->
+      <div>
+        <button id="btn-reset" type="button" class="bg-[#005bac] hover:bg-[#00488a] active:scale-95 text-white font-bold text-sm sm:text-base px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl shadow transition">
+          リセット
+        </button>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- トースト通知（alert代替） -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white font-bold text-sm px-5 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+    メッセージ
+  </div>
+
+  <!-- モーダル：ほぞん -->
+  <div id="modal-save" class="fixed inset-0 z-40 bg-black/40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200">
+      <h2 class="text-lg sm:text-xl font-extrabold text-slate-800 mb-2">つくった リズムを ほぞんする</h2>
+      <p class="text-xs sm:text-sm text-slate-600 mb-4">なまえを いれて「ほぞん」を おしてね。</p>
+      <input id="save-name-input" type="text" maxlength="24" placeholder="れい：おまつりの リズム１" class="w-full border-2 border-slate-300 focus:border-sky-600 focus:outline-none rounded-xl px-3.5 py-2.5 text-base font-bold mb-4">
+      <div class="flex justify-end gap-2.5">
+        <button id="btn-save-cancel" type="button" class="px-4 py-2 rounded-xl font-bold bg-slate-200 hover:bg-slate-300 text-slate-700">やめる</button>
+        <button id="btn-save-confirm" type="button" class="px-5 py-2 rounded-xl font-bold bg-[#005bac] hover:bg-[#00488a] text-white">ほぞんする</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル：ひらく -->
+  <div id="modal-load" class="fixed inset-0 z-40 bg-black/40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg sm:text-xl font-extrabold text-slate-800">ほぞんした リズムを ひらく</h2>
+        <button id="btn-load-close" type="button" class="text-slate-500 hover:text-slate-800 font-extrabold text-lg px-2">✕</button>
+      </div>
+
+      <div class="overflow-y-auto flex-1 space-y-4 pr-1">
+        <!-- お手本プリセット -->
+        <div>
+          <h3 class="text-xs font-extrabold text-amber-800 bg-amber-100 inline-block px-2.5 py-0.5 rounded-full mb-2">おてほん リズム</h3>
+          <div id="preset-list" class="space-y-2"></div>
+        </div>
+
+        <!-- 自分が保存したリスト -->
+        <div>
+          <h3 class="text-xs font-extrabold text-sky-800 bg-sky-100 inline-block px-2.5 py-0.5 rounded-full mb-2">じぶんが ほぞんした リズム</h3>
+          <div id="saved-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. リズムカード定義（添付画像の9パターン：2/4拍子 ＝ 2拍分）
+     * ============================================================================
+     * 1拍の長さ = 1.0
+     * ・四分音符「ドン」   : duration = 1.0, type = 'don'
+     * ・八分音符「ド」「コ」: duration = 0.5, type = 'do' / 'ko'
+     * ・四分休符「（ウン）」: duration = 1.0, type = 'rest'
+     */
+    const RHYTHM_CARDS = [
+      // 上段 5枚
+      {
+        id: 'don_don',
+        label: 'ドン　ドン',
+        notes: [
+          { text: 'ドン', type: 'don', start: 0.0, duration: 1.0 },
+          { text: 'ドン', type: 'don', start: 1.0, duration: 1.0 }
+        ]
+      },
+      {
+        id: 'doko_doko',
+        label: 'ド コ　ド コ',
+        notes: [
+          { text: 'ド', type: 'do', start: 0.0, duration: 0.5 },
+          { text: 'コ', type: 'ko', start: 0.5, duration: 0.5 },
+          { text: 'ド', type: 'do', start: 1.0, duration: 0.5 },
+          { text: 'コ', type: 'ko', start: 1.5, duration: 0.5 }
+        ]
+      },
+      {
+        id: 'don_doko',
+        label: 'ドン　ド コ',
+        notes: [
+          { text: 'ドン', type: 'don', start: 0.0, duration: 1.0 },
+          { text: 'ド', type: 'do', start: 1.0, duration: 0.5 },
+          { text: 'コ', type: 'ko', start: 1.5, duration: 0.5 }
+        ]
+      },
+      {
+        id: 'doko_don',
+        label: 'ド コ　ドン',
+        notes: [
+          { text: 'ド', type: 'do', start: 0.0, duration: 0.5 },
+          { text: 'コ', type: 'ko', start: 0.5, duration: 0.5 },
+          { text: 'ドン', type: 'don', start: 1.0, duration: 1.0 }
+        ]
+      },
+      {
+        id: 'do_don_ko',
+        label: 'ド　ドン　コ',
+        notes: [
+          { text: 'ド', type: 'do', start: 0.0, duration: 0.5 },
+          { text: 'ドン', type: 'don', start: 0.5, duration: 1.0 },
+          { text: 'コ', type: 'ko', start: 1.5, duration: 0.5 }
+        ]
+      },
+
+      // 下段 4枚
+      {
+        id: 'don_un',
+        label: 'ドン　（ウン）',
+        notes: [
+          { text: 'ドン', type: 'don', start: 0.0, duration: 1.0 },
+          { text: '（ウン）', type: 'rest', start: 1.0, duration: 1.0 }
+        ]
+      },
+      {
+        id: 'un_don',
+        label: '（ウン）　ドン',
+        notes: [
+          { text: '（ウン）', type: 'rest', start: 0.0, duration: 1.0 },
+          { text: 'ドン', type: 'don', start: 1.0, duration: 1.0 }
+        ]
+      },
+      {
+        id: 'doko_un',
+        label: 'ド コ　（ウン）',
+        notes: [
+          { text: 'ド', type: 'do', start: 0.0, duration: 0.5 },
+          { text: 'コ', type: 'ko', start: 0.5, duration: 0.5 },
+          { text: '（ウン）', type: 'rest', start: 1.0, duration: 1.0 }
+        ]
+      },
+      {
+        id: 'un_doko',
+        label: '（ウン）　ド コ',
+        notes: [
+          { text: '（ウン）', type: 'rest', start: 0.0, duration: 1.0 },
+          { text: 'ド', type: 'do', start: 1.0, duration: 0.5 },
+          { text: 'コ', type: 'ko', start: 1.5, duration: 0.5 }
+        ]
+      }
+    ];
+
+    // お手本プリセット
+    const PRESET_RHYTHMS = [
+      {
+        name: 'おてほん①：げんきな おまつり',
+        slots: ['don_doko', 'don_doko', 'doko_doko', 'don_un']
+      },
+      {
+        name: 'おてほん②：はずむ たいこ',
+        slots: ['do_don_ko', 'don_don', 'un_doko', 'don_un']
+      },
+      {
+        name: 'おてほん③：かけあい リズム',
+        slots: ['don_doko', 'don_un', 'don_doko', 'don_un']
+      }
+    ];
+
+    // テンポ固定（♩＝100）
+    const FIXED_BPM = 100;
+
+    /**
+     * ============================================================================
+     * 2. Web Audio API による和太鼓シンセサイザー（外部音源ファイル不要）
+     * ============================================================================
+     */
+    class TaikoAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.noiseBuffer = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.noiseBuffer = this.createNoiseBuffer();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      createNoiseBuffer() {
+        const sampleRate = this.ctx.sampleRate;
+        const length = sampleRate * 0.25;
+        const buffer = this.ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        return buffer;
+      }
+
+      /**
+       * 和太鼓の音を鳴らす
+       * @param {'don'|'do'|'ko'|'click'} type 音の種類
+       * @param {number} time AudioContextの再生予定時刻
+       */
+      play(type, time = null) {
+        this.init();
+        const t = time !== null ? time : this.ctx.currentTime;
+
+        if (type === 'click') {
+          // カウントイン用の拍子木・締太鼓風クリック音
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(980, t);
+          osc.frequency.exponentialRampToValueAtTime(520, t + 0.045);
+
+          gain.gain.setValueAtTime(0.28, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.06);
+          return;
+        }
+
+        // 「ドン」「ド」「コ」のパラメータ調整
+        const isDon = type === 'don';
+        const isKo = type === 'ko';
+
+        const baseFreq = isDon ? 105 : (isKo ? 132 : 122);
+        const endFreq = isDon ? 46 : 62;
+        const decay = isDon ? 0.42 : 0.22;
+        const peakGain = isDon ? 0.92 : (isKo ? 0.56 : 0.64);
+
+        // 1. 胴鳴り（低音サイン波＋ピッチベンド）
+        const osc = this.ctx.createOscillator();
+        const bodyGain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq * 1.45, t);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq, t + 0.035);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t + decay);
+
+        bodyGain.gain.setValueAtTime(0.001, t);
+        bodyGain.gain.linearRampToValueAtTime(peakGain, t + 0.008);
+        bodyGain.gain.exponentialRampToValueAtTime(0.001, t + decay);
+
+        osc.connect(bodyGain);
+        bodyGain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + decay + 0.02);
+
+        // 2. 皮をバチで叩くアタック音（バンドパスノイズ）
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = this.noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(isDon ? 750 : 1150, t);
+        filter.Q.setValueAtTime(2.2, t);
+
+        const attackGain = this.ctx.createGain();
+        const attackLevel = isDon ? 0.42 : 0.32;
+        attackGain.gain.setValueAtTime(attackLevel, t);
+        attackGain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+
+        noise.connect(filter);
+        filter.connect(attackGain);
+        attackGain.connect(this.ctx.destination);
+        noise.start(t);
+        noise.stop(t + 0.05);
+      }
+    }
+
+    const audio = new TaikoAudioEngine();
+
+    /**
+     * ============================================================================
+     * 3. アプリケーション状態管理
+     * ============================================================================
+     */
+    const state = {
+      slots: [null, null, null, null], // 4小節分のカードID
+      selectedCardId: null,            // タップ選択中のカードID
+      isPlaying: false,
+      isLooping: false,
+      scheduledTimers: [],
+      loopTimer: null
+    };
+
+    const STORAGE_KEY = 'taiko_rhythm_maker_v1';
+
+    // DOM参照
+    const paletteEl = document.getElementById('card-palette');
+    const slotWrappers = document.querySelectorAll('.rhythm-slot-wrapper');
+    const selectionHintEl = document.getElementById('selection-hint');
+    const beatIndicatorEl = document.getElementById('beat-indicator');
+    const beatTextEl = document.getElementById('beat-text');
+    const taikoVisualEl = document.getElementById('taiko-visual');
+    const chkCountIn = document.getElementById('chk-countin');
+
+    const btnPlay = document.getElementById('btn-play');
+    const btnStop = document.getElementById('btn-stop');
+    const btnLoop = document.getElementById('btn-loop');
+    const btnReset = document.getElementById('btn-reset');
+
+    /**
+     * ============================================================================
+     * 4. UIレンダリング（カードパレット＆4小節スロット）
+     * ============================================================================
+     */
+
+    // カード内の文字レイアウト生成（パレット用：言葉のみ）
+    function buildCardNotesHTML(card) {
+      if (card.id === 'do_don_ko') {
+        return `
+          <div class="flex items-center justify-between w-full px-2 sm:px-3 text-base sm:text-xl font-extrabold tracking-tight text-slate-800">
+            <span>ド</span>
+            <span>ドン</span>
+            <span>コ</span>
+          </div>
+        `;
+      }
+
+      const beat1Notes = card.notes.filter(n => n.start < 1.0);
+      const beat2Notes = card.notes.filter(n => n.start >= 1.0);
+
+      const renderGroup = (group) => {
+        if (group.length === 2) {
+          return `<span class="inline-flex items-center gap-1.5 sm:gap-2"><span>${group[0].text}</span><span>${group[1].text}</span></span>`;
+        }
+        return `<span>${group[0].text}</span>`;
+      };
+
+      return `
+        <div class="grid grid-cols-2 w-full text-center items-center text-base sm:text-xl font-extrabold text-slate-800">
+          <div class="flex justify-center">${renderGroup(beat1Notes)}</div>
+          <div class="flex justify-center">${renderGroup(beat2Notes)}</div>
+        </div>
+      `;
+    }
+
+    // 枠にはめたときの「音符（上段）＋言葉（下段）」SVG＆HTML生成
+    function buildSlotNotationHTML(card, slotIndex) {
+      // 四分音符SVG（黒丸＋上向き棒）
+      const quarterNoteSVG = `
+        <svg class="w-6 h-9 sm:w-7 sm:h-10 overflow-visible" viewBox="0 0 28 40">
+          <line x1="17" y1="6" x2="17" y2="30" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="11.5" cy="31" rx="6.2" ry="4.5" transform="rotate(-18 11.5 31)" fill="currentColor"/>
+        </svg>
+      `;
+
+      // 四分休符SVG（教科書風の稲妻形）
+      const quarterRestSVG = `
+        <svg class="w-5 h-9 sm:w-6 sm:h-10 overflow-visible" viewBox="0 0 24 40">
+          <path d="M10 8 L15 15 L9 21 L15 28 C11 28 9 31 12 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      `;
+
+      // 連桁付き八分音符2つSVG（ド コ）
+      const beamedEighthsSVG = `
+        <svg class="w-14 h-9 sm:w-16 sm:h-10 overflow-visible" viewBox="0 0 64 40">
+          <!-- 上部の連桁（ビーム） -->
+          <line x1="18" y1="6" x2="48" y2="6" stroke="currentColor" stroke-width="4.5" stroke-linecap="square"/>
+          <!-- 左の八分音符 -->
+          <line x1="18" y1="6" x2="18" y2="30" stroke="currentColor" stroke-width="2.5"/>
+          <ellipse cx="12.5" cy="31" rx="6" ry="4.4" transform="rotate(-18 12.5 31)" fill="currentColor"/>
+          <!-- 右の八分音符 -->
+          <line x1="48" y1="6" x2="48" y2="30" stroke="currentColor" stroke-width="2.5"/>
+          <ellipse cx="42.5" cy="31" rx="6" ry="4.4" transform="rotate(-18 42.5 31)" fill="currentColor"/>
+        </svg>
+      `;
+
+      // 「ド ドン コ」のシンコペーションパターン（八分音符 ＋ 四分音符 ＋ 八分音符）
+      if (card.id === 'do_don_ko') {
+        const singleEighthSVG = `
+          <svg class="w-7 h-9 sm:w-8 sm:h-10 overflow-visible" viewBox="0 0 32 40">
+            <line x1="17" y1="6" x2="17" y2="30" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M17 6 C23 9 25 14 23 19" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <ellipse cx="11.5" cy="31" rx="6" ry="4.4" transform="rotate(-18 11.5 31)" fill="currentColor"/>
+          </svg>
+        `;
+
+        return `
+          <div class="grid grid-cols-3 w-full items-end text-center px-1">
+            <div data-note-idx="0" class="slot-note flex flex-col items-center transition-transform duration-100 text-slate-800">
+              <div class="h-10 flex items-center justify-center">${singleEighthSVG}</div>
+              <span class="text-sm sm:text-base font-extrabold mt-0.5">ド</span>
+            </div>
+            <div data-note-idx="1" class="slot-note flex flex-col items-center transition-transform duration-100 text-slate-800">
+              <div class="h-10 flex items-center justify-center">${quarterNoteSVG}</div>
+              <span class="text-sm sm:text-base font-extrabold mt-0.5">ドン</span>
+            </div>
+            <div data-note-idx="2" class="slot-note flex flex-col items-center transition-transform duration-100 text-slate-800">
+              <div class="h-10 flex items-center justify-center">${singleEighthSVG}</div>
+              <span class="text-sm sm:text-base font-extrabold mt-0.5">コ</span>
+            </div>
+          </div>
+        `;
+      }
+
+      // 1拍目・2拍目それぞれのブロックを生成
+      const renderBeatBlock = (notesInBeat, startIdx) => {
+        if (notesInBeat.length === 2) {
+          // 八分音符2つ（ド コ）
+          return `
+            <div class="flex flex-col items-center">
+              <div class="h-10 flex items-center justify-center text-slate-800">${beamedEighthsSVG}</div>
+              <div class="flex items-center justify-center gap-3.5 sm:gap-4 mt-0.5 text-sm sm:text-base font-extrabold text-slate-800">
+                <span data-note-idx="${startIdx}" class="slot-note transition-transform duration-100">${notesInBeat[0].text}</span>
+                <span data-note-idx="${startIdx + 1}" class="slot-note transition-transform duration-100">${notesInBeat[1].text}</span>
+              </div>
+            </div>
+          `;
+        } else {
+          // 四分音符（ドン）または 四分休符（ウン）
+          const note = notesInBeat[0];
+          const isRest = note.type === 'rest';
+          const symbolSVG = isRest ? quarterRestSVG : quarterNoteSVG;
+          const displayWord = isRest ? 'ウン' : note.text;
+          const textColor = isRest ? 'text-slate-500' : 'text-slate-800';
+
+          return `
+            <div data-note-idx="${startIdx}" class="slot-note flex flex-col items-center transition-transform duration-100 ${textColor}">
+              <div class="h-10 flex items-center justify-center">${symbolSVG}</div>
+              <span class="text-sm sm:text-base font-extrabold mt-0.5">${displayWord}</span>
+            </div>
+          `;
+        }
+      };
+
+      const beat1Notes = card.notes.filter(n => n.start < 1.0);
+      const beat2Notes = card.notes.filter(n => n.start >= 1.0);
+
+      return `
+        <div class="grid grid-cols-2 w-full items-end text-center">
+          <div class="flex justify-center">${renderBeatBlock(beat1Notes, 0)}</div>
+          <div class="flex justify-center">${renderBeatBlock(beat2Notes, beat1Notes.length)}</div>
+        </div>
+      `;
+    }
+
+    // 上段パレットの描画
+    function renderPalette() {
+      paletteEl.innerHTML = '';
+      RHYTHM_CARDS.forEach((card) => {
+        const isSelected = state.selectedCardId === card.id;
+        const cardBtn = document.createElement('div');
+        cardBtn.className = `rhythm-card bg-white border-2 ${isSelected ? 'selected' : 'border-stone-300'} rounded-lg shadow-[0_2px_0_rgba(0,0,0,0.12)] h-16 sm:h-20 flex items-center justify-center cursor-pointer relative px-1`;
+        cardBtn.setAttribute('draggable', 'true');
+        cardBtn.dataset.cardId = card.id;
+        cardBtn.innerHTML = buildCardNotesHTML(card);
+
+        // クリック／タップで試聴＆選択
+        cardBtn.addEventListener('click', () => {
+          previewCard(card);
+          if (state.selectedCardId === card.id) {
+            state.selectedCardId = null;
+          } else {
+            state.selectedCardId = card.id;
+          }
+          updateSelectionUI();
+        });
+
+        // ドラッグ開始
+        cardBtn.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', card.id);
+          e.dataTransfer.effectAllowed = 'copy';
+          state.selectedCardId = card.id;
+          updateSelectionUI();
+        });
+
+        paletteEl.appendChild(cardBtn);
+      });
+    }
+
+    function updateSelectionUI() {
+      document.querySelectorAll('.rhythm-card').forEach((el) => {
+        if (el.dataset.cardId === state.selectedCardId) {
+          el.classList.add('selected');
+        } else {
+          el.classList.remove('selected');
+        }
+      });
+
+      if (state.selectedCardId) {
+        selectionHintEl.classList.remove('hidden');
+      } else {
+        selectionHintEl.classList.add('hidden');
+      }
+    }
+
+    // 下段4小節スロットの描画
+    function renderSlots() {
+      slotWrappers.forEach((wrapper) => {
+        const idx = Number(wrapper.dataset.slot);
+        const cardId = state.slots[idx];
+        const card = RHYTHM_CARDS.find(c => c.id === cardId);
+
+        if (!card) {
+          wrapper.innerHTML = `
+            <div class="slot-box h-24 sm:h-28 bg-white/85 border-2 border-dashed border-slate-400 rounded-lg flex flex-col items-center justify-center cursor-pointer transition hover:bg-white hover:border-sky-500" data-slot="${idx}">
+              <span class="text-xs font-bold text-slate-400">${idx + 1}しょうせつめ</span>
+              <span class="text-[11px] font-bold text-slate-400 mt-0.5">ここに いれる</span>
+            </div>
+          `;
+        } else {
+          wrapper.innerHTML = `
+            <div class="slot-box h-24 sm:h-28 bg-white border-2 border-sky-600 rounded-lg shadow-sm flex flex-col justify-center items-center relative cursor-pointer transition px-1 pt-1.5" data-slot="${idx}">
+              <span class="absolute top-1 left-2 text-[10px] font-extrabold text-sky-700/70">${idx + 1}</span>
+              <button type="button" class="btn-remove-slot absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-600 text-xs font-extrabold flex items-center justify-center transition" title="けす" data-slot="${idx}">
+                ✕
+              </button>
+              ${buildSlotNotationHTML(card, idx)}
+            </div>
+          `;
+        }
+
+        const box = wrapper.querySelector('.slot-box');
+
+        // 枠クリック時の動作
+        box.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-remove-slot')) return;
+
+          if (state.selectedCardId) {
+            // 選択中のカードを配置
+            setSlotCard(idx, state.selectedCardId);
+            const placedCard = RHYTHM_CARDS.find(c => c.id === state.selectedCardId);
+            if (placedCard) previewCard(placedCard);
+          } else if (card) {
+            // 既にカードが入っていればその小節だけ試聴
+            previewCard(card);
+          } else {
+            showToast('うえの カードを えらんでから タップしてね！');
+          }
+        });
+
+        // 削除ボタン
+        const removeBtn = wrapper.querySelector('.btn-remove-slot');
+        if (removeBtn) {
+          removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            stopPlayback();
+            state.slots[idx] = null;
+            renderSlots();
+          });
+        }
+
+        // ドラッグ＆ドロップ受け入れ
+        box.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          box.classList.add('drop-hover');
+        });
+
+        box.addEventListener('dragleave', () => {
+          box.classList.remove('drop-hover');
+        });
+
+        box.addEventListener('drop', (e) => {
+          e.preventDefault();
+          box.classList.remove('drop-hover');
+          const droppedCardId = e.dataTransfer.getData('text/plain');
+          if (droppedCardId) {
+            setSlotCard(idx, droppedCardId);
+            state.selectedCardId = null;
+            updateSelectionUI();
+            const droppedCard = RHYTHM_CARDS.find(c => c.id === droppedCardId);
+            if (droppedCard) previewCard(droppedCard);
+          }
+        });
+      });
+    }
+
+    function setSlotCard(slotIndex, cardId) {
+      stopPlayback();
+      state.slots[slotIndex] = cardId;
+      renderSlots();
+    }
+
+    /**
+     * ============================================================================
+     * 5. リズム試聴＆4小節シーケンサー再生
+     * ============================================================================
+     */
+
+    // 1枚のカードを単体で試聴する
+    function previewCard(card) {
+      audio.init();
+      const beatSec = 60 / FIXED_BPM;
+      const now = audio.ctx.currentTime + 0.02;
+
+      card.notes.forEach((note) => {
+        if (note.type !== 'rest') {
+          const noteTime = now + note.start * beatSec;
+          audio.play(note.type, noteTime);
+
+          const delayMs = Math.max(0, (noteTime - audio.ctx.currentTime) * 1000);
+          setTimeout(() => {
+            animateTaiko();
+          }, delayMs);
+        }
+      });
+    }
+
+    function animateTaiko() {
+      taikoVisualEl.classList.remove('taiko-anim');
+      void taikoVisualEl.offsetWidth; // reflow
+      taikoVisualEl.classList.add('taiko-anim');
+    }
+
+    // 4小節全体の再生スタート
+    function startPlayback() {
+      if (state.slots.every(s => s === null)) {
+        showToast('まずは 下の わくに リズムカードを いれてね！');
+        return;
+      }
+
+      stopPlayback(false);
+      audio.init();
+      state.isPlaying = true;
+      updatePlayButtonsUI();
+
+      const beatSec = 60 / FIXED_BPM;
+      const useCountIn = chkCountIn.checked;
+      const countInBeats = useCountIn ? 2 : 0; // 2/4拍子なので1小節(2拍)カウント
+      const startTime = audio.ctx.currentTime + 0.05;
+
+      beatIndicatorEl.classList.remove('hidden');
+      beatIndicatorEl.classList.add('flex');
+
+      // 1. カウントイン（１・２）
+      if (useCountIn) {
+        for (let b = 0; b < 2; b++) {
+          const t = startTime + b * beatSec;
+          audio.play('click', t);
+          scheduleVisual(() => {
+            beatTextEl.textContent = b === 0 ? 'まえカウント：１' : 'まえカウント：２';
+          }, t);
+        }
+      }
+
+      // 2. 4小節分のスケジュール
+      const musicStartTime = startTime + countInBeats * beatSec;
+
+      for (let slotIdx = 0; slotIdx < 4; slotIdx++) {
+        const slotStartTime = musicStartTime + slotIdx * 2 * beatSec;
+        const cardId = state.slots[slotIdx];
+        const card = RHYTHM_CARDS.find(c => c.id === cardId);
+
+        // 拍表示（1拍目・2拍目）
+        for (let b = 0; b < 2; b++) {
+          const beatTime = slotStartTime + b * beatSec;
+          scheduleVisual(() => {
+            beatTextEl.textContent = `${slotIdx + 1}しょうせつ：${b === 0 ? '１' : '２'}`;
+            highlightSlot(slotIdx);
+          }, beatTime);
+        }
+
+        // 音符の再生とハイライト
+        if (card) {
+          card.notes.forEach((note, noteIdx) => {
+            const noteTime = slotStartTime + note.start * beatSec;
+            if (note.type !== 'rest') {
+              audio.play(note.type, noteTime);
+            }
+
+            scheduleVisual(() => {
+              if (note.type !== 'rest') {
+                animateTaiko();
+              }
+              highlightNote(slotIdx, noteIdx, note.type === 'rest');
+            }, noteTime);
+          });
+        }
+      }
+
+      // 3. 終了またはループ処理
+      const totalDurationSec = (countInBeats + 8) * beatSec;
+      const endTime = startTime + totalDurationSec;
+      const endDelayMs = Math.max(0, (endTime - audio.ctx.currentTime) * 1000);
+
+      state.loopTimer = setTimeout(() => {
+        if (!state.isPlaying) return;
+        if (state.isLooping) {
+          startPlayback();
+        } else {
+          stopPlayback();
+        }
+      }, endDelayMs);
+    }
+
+    function scheduleVisual(callback, targetAudioTime) {
+      const delayMs = Math.max(0, (targetAudioTime - audio.ctx.currentTime) * 1000);
+      const timerId = setTimeout(() => {
+        if (state.isPlaying) {
+          callback();
+        }
+      }, delayMs);
+      state.scheduledTimers.push(timerId);
+    }
+
+    function highlightSlot(slotIdx) {
+      document.querySelectorAll('.slot-box').forEach((box, i) => {
+        if (i === slotIdx) {
+          box.classList.add('slot-playing');
+        } else {
+          box.classList.remove('slot-playing');
+        }
+      });
+    }
+
+    function highlightNote(slotIdx, noteIdx, isRest) {
+      document.querySelectorAll('.slot-note').forEach(el => {
+        el.classList.remove('note-active', 'note-rest-active');
+      });
+      const wrapper = document.querySelector(`.rhythm-slot-wrapper[data-slot="${slotIdx}"]`);
+      if (!wrapper) return;
+      const noteEl = wrapper.querySelector(`.slot-note[data-note-idx="${noteIdx}"]`);
+      if (noteEl) {
+        noteEl.classList.add(isRest ? 'note-rest-active' : 'note-active');
+      }
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.slot-box').forEach(box => box.classList.remove('slot-playing'));
+      document.querySelectorAll('.slot-note').forEach(el => el.classList.remove('note-active', 'note-rest-active'));
+      beatIndicatorEl.classList.add('hidden');
+      beatIndicatorEl.classList.remove('flex');
+    }
+
+    function stopPlayback(updateUI = true) {
+      state.isPlaying = false;
+      state.scheduledTimers.forEach(id => clearTimeout(id));
+      state.scheduledTimers = [];
+      if (state.loopTimer) {
+        clearTimeout(state.loopTimer);
+        state.loopTimer = null;
+      }
+      clearHighlights();
+      if (updateUI) {
+        updatePlayButtonsUI();
+      }
+    }
+
+    function updatePlayButtonsUI() {
+      if (state.isPlaying) {
+        btnPlay.classList.add('ring-4', 'ring-amber-300', 'bg-amber-600');
+        btnPlay.classList.remove('bg-[#005bac]');
+      } else {
+        btnPlay.classList.remove('ring-4', 'ring-amber-300', 'bg-amber-600');
+        btnPlay.classList.add('bg-[#005bac]');
+      }
+
+      if (state.isLooping) {
+        btnLoop.classList.remove('bg-stone-400');
+        btnLoop.classList.add('bg-emerald-600', 'ring-2', 'ring-emerald-300');
+      } else {
+        btnLoop.classList.add('bg-stone-400');
+        btnLoop.classList.remove('bg-emerald-600', 'ring-2', 'ring-emerald-300');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 6. ほぞん・ひらく（LocalStorage）＆ モーダル制御
+     * ============================================================================
+     */
+    const modalSave = document.getElementById('modal-save');
+    const modalLoad = document.getElementById('modal-load');
+    const saveNameInput = document.getElementById('save-name-input');
+    const presetListEl = document.getElementById('preset-list');
+    const savedListEl = document.getElementById('saved-list');
+
+    function getSavedRhythms() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRhythmToStorage(name, slots) {
+      try {
+        const list = getSavedRhythms();
+        list.unshift({
+          id: Date.now().toString(),
+          name: name.trim() || 'わたしの リズム',
+          slots: [...slots],
+          createdAt: new Date().toLocaleDateString('ja-JP')
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function deleteSavedRhythm(id) {
+      try {
+        const list = getSavedRhythms().filter(item => item.id !== id);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        renderLoadLists();
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    function formatSlotsSummary(slots) {
+      return slots.map(id => {
+        const c = RHYTHM_CARDS.find(card => card.id === id);
+        return c ? c.label.replace(/　/g, ' ') : '（あき）';
+      }).join(' ｜ ');
+    }
+
+    function renderLoadLists() {
+      // お手本リスト
+      presetListEl.innerHTML = '';
+      PRESET_RHYTHMS.forEach(preset => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 bg-amber-50/80 border border-amber-200 rounded-xl p-2.5';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-extrabold text-sm text-slate-800 truncate">${preset.name}</div>
+            <div class="text-xs text-slate-600 truncate mt-0.5">${formatSlotsSummary(preset.slots)}</div>
+          </div>
+          <button type="button" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg">よみこむ</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          stopPlayback();
+          state.slots = [...preset.slots];
+          renderSlots();
+          modalLoad.classList.add('hidden');
+          modalLoad.classList.remove('flex');
+          showToast(`「${preset.name}」を ひらきました！`);
+        });
+        presetListEl.appendChild(row);
+      });
+
+      // 自分の保存リスト
+      const saved = getSavedRhythms();
+      savedListEl.innerHTML = '';
+      if (saved.length === 0) {
+        savedListEl.innerHTML = `<p class="text-xs text-slate-500 py-3 text-center bg-slate-50 rounded-xl">まだ ほぞんした リズムは ありません。</p>`;
+        return;
+      }
+
+      saved.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl p-2.5';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-extrabold text-sm text-slate-800 truncate">${item.name}</div>
+            <div class="text-xs text-slate-600 truncate mt-0.5">${formatSlotsSummary(item.slots)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" class="btn-load-item bg-[#005bac] hover:bg-[#00488a] text-white font-bold text-xs px-3 py-1.5 rounded-lg">ひらく</button>
+            <button type="button" class="btn-del-item bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-600 font-bold text-xs px-2 py-1.5 rounded-lg" title="さくじょ">✕</button>
+          </div>
+        `;
+        row.querySelector('.btn-load-item').addEventListener('click', () => {
+          stopPlayback();
+          state.slots = [...item.slots];
+          renderSlots();
+          modalLoad.classList.add('hidden');
+          modalLoad.classList.remove('flex');
+          showToast(`「${item.name}」を ひらきました！`);
+        });
+        row.querySelector('.btn-del-item').addEventListener('click', () => {
+          deleteSavedRhythm(item.id);
+          showToast('さくじょ しました');
+        });
+        savedListEl.appendChild(row);
+      });
+    }
+
+    // トースト表示
+    let toastTimer = null;
+    function showToast(msg) {
+      const toastEl = document.getElementById('toast');
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    /**
+     * ============================================================================
+     * 7. イベントリスナー登録
+     * ============================================================================
+     */
+    btnPlay.addEventListener('click', () => {
+      if (state.isPlaying) {
+        stopPlayback();
+      } else {
+        startPlayback();
+      }
+    });
+
+    btnStop.addEventListener('click', () => {
+      stopPlayback();
+    });
+
+    btnLoop.addEventListener('click', () => {
+      state.isLooping = !state.isLooping;
+      updatePlayButtonsUI();
+      showToast(state.isLooping ? 'くりかえし：ON' : 'くりかえし：OFF');
+    });
+
+    btnReset.addEventListener('click', () => {
+      stopPlayback();
+      state.slots = [null, null, null, null];
+      state.selectedCardId = null;
+      updateSelectionUI();
+      renderSlots();
+      showToast('わくを すべて リセットしました');
+    });
+
+    // 保存モーダル
+    document.getElementById('btn-save-open').addEventListener('click', () => {
+      if (state.slots.every(s => s === null)) {
+        showToast('ほぞんする リズムを つくってね！');
+        return;
+      }
+      saveNameInput.value = `わたしの リズム ${getSavedRhythms().length + 1}`;
+      modalSave.classList.remove('hidden');
+      modalSave.classList.add('flex');
+      saveNameInput.focus();
+    });
+
+    document.getElementById('btn-save-cancel').addEventListener('click', () => {
+      modalSave.classList.add('hidden');
+      modalSave.classList.remove('flex');
+    });
+
+    document.getElementById('btn-save-confirm').addEventListener('click', () => {
+      const ok = saveRhythmToStorage(saveNameInput.value, state.slots);
+      modalSave.classList.add('hidden');
+      modalSave.classList.remove('flex');
+      if (ok) {
+        showToast('リズムを ほぞんしました！');
+      } else {
+        showToast('ほぞんに しっぱいしました');
+      }
+    });
+
+    // 開くモーダル
+    document.getElementById('btn-load-open').addEventListener('click', () => {
+      renderLoadLists();
+      modalLoad.classList.remove('hidden');
+      modalLoad.classList.add('flex');
+    });
+
+    document.getElementById('btn-load-close').addEventListener('click', () => {
+      modalLoad.classList.add('hidden');
+      modalLoad.classList.remove('flex');
+    });
+
+    // 初期描画
+    renderPalette();
+    renderSlots();
+  </script>
+</body>
+</html>
